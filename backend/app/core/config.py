@@ -39,4 +39,21 @@ class Settings:
     @property
     def cors_origins(self) -> list[str]:
         return _csv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+
+    def validate_runtime_security(self) -> None:
+        """Reject demo-only provider and credential defaults in production."""
+        if self.app_env.lower() not in {"production", "prod"}:
+            return
+        if self.jwt_secret in {"dev-only-change-me", "", "change-me"} or len(self.jwt_secret) < 32:
+            raise ValueError("JWT_SECRET must be a unique value of at least 32 characters in production")
+        if not 1 <= self.access_token_minutes <= 60:
+            raise ValueError("ACCESS_TOKEN_MINUTES must be between 1 and 60 in production")
+        if self.llm_provider.lower() in {"mock", "mockllm", "mock_llm"}:
+            raise ValueError("LLM_PROVIDER=mock is not allowed in production")
+        if self.enable_demo_targets:
+            raise ValueError("ENABLE_DEMO_TARGETS must be false in production")
+        if "*" in self.cors_origins or not self.cors_origins:
+            raise ValueError("CORS_ORIGINS must list explicit origins in production")
+
 settings = Settings()
+settings.validate_runtime_security()

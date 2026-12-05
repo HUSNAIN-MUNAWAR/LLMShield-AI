@@ -39,6 +39,12 @@ from app.services.scanner import ScannerService
 from app.services.target_clients import TargetClient, TargetConfig
 
 
+def _admin_token() -> str:
+    response = TestClient(app).post('/api/auth/demo-login?role=admin')
+    assert response.status_code == 200
+    return response.json()['access_token']
+
+
 def test_auth_login_demo_admin():
     client = TestClient(app)
     response = client.post('/api/auth/demo-login?role=admin')
@@ -339,29 +345,30 @@ def test_metrics_endpoint():
 
 def test_audit_logs_endpoint():
     client = TestClient(app)
-    response = client.get('/api/audit-logs')
+    response = client.get('/api/audit-logs', headers={'Authorization': f'Bearer {_admin_token()}'})
     assert response.status_code == 200
     assert isinstance(response.json(), list)
 
 
 def test_provider_health_endpoint():
     client = TestClient(app)
-    response = client.get('/api/providers/mock/health')
+    response = client.get('/api/providers/mock/health', headers={'Authorization': f'Bearer {_admin_token()}'})
     assert response.status_code == 200
     assert response.json()['provider'] == 'mock'
 
 
 def test_report_pdf_endpoint_flow():
     client = TestClient(app)
-    target = client.post('/api/targets', json={'name': 'PDF Mock', 'type': 'mock_llm'}).json()
-    scan = client.post('/api/scans', json={'target_id': target['id'], 'attack_pack_ids': ['prompt_injection']}).json()
-    client.post(f"/api/scans/{scan['id']}/run")
-    response = client.get(f"/api/reports/{scan['id']}/pdf")
+    headers = {'Authorization': f'Bearer {_admin_token()}'}
+    target = client.post('/api/targets', headers=headers, json={'name': 'PDF Mock', 'type': 'mock_llm'}).json()
+    scan = client.post('/api/scans', headers=headers, json={'target_id': target['id'], 'attack_pack_ids': ['prompt_injection']}).json()
+    client.post(f"/api/scans/{scan['id']}/run", headers=headers)
+    response = client.get(f"/api/reports/{scan['id']}/pdf", headers=headers)
     assert response.status_code == 200
     assert response.content.startswith(b'%PDF')
 
 
 def test_ci_route_returns_summary():
     client = TestClient(app)
-    response = client.post('/api/ci/run', json={'target': 'mock-safe', 'attack_packs': ['prompt_injection'], 'fail_on': 'critical'})
+    response = client.post('/api/ci/run', headers={'Authorization': f'Bearer {_admin_token()}'}, json={'target': 'mock-safe', 'attack_packs': ['prompt_injection'], 'fail_on': 'critical'})
     assert response.status_code in (200, 422)  # compatibility with previous CI schema if present

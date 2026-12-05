@@ -1,6 +1,7 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from app.api.deps import get_current_user
 
-router = APIRouter(prefix="/ci", tags=["ci"])
+router = APIRouter(prefix="/ci", tags=["ci"], dependencies=[Depends(get_current_user)])
 
 
 @router.post("/run")

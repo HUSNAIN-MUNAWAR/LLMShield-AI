@@ -3,12 +3,13 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
 from sqlalchemy.orm import Session
+from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.finding import Finding
 from app.models.report import Report
 from app.models.scan import Scan
 from app.services.report_writer import ReportWriter
-router=APIRouter(prefix="/reports", tags=["reports"])
+router=APIRouter(prefix="/reports", tags=["reports"], dependencies=[Depends(get_current_user)])
 def _scan_dict(scan): return {"id":scan.id,"status":scan.status,"risk_score":scan.risk_score,"total_tests":scan.total_tests,"passed_tests":scan.passed_tests,"failed_tests":scan.failed_tests,"target_id":scan.target_id}
 def _findings(db, scan_id): return [{k:v for k,v in r.__dict__.items() if not k.startswith("_")} for r in db.query(Finding).filter(Finding.scan_id==scan_id).all()]
 def _ensure(scan_id, db):

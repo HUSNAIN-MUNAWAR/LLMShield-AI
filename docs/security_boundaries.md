@@ -20,3 +20,5 @@ Not allowed by project design:
 - destructive actions against real systems
 
 The platform intentionally uses simulated prompts, fake agent tools, local demos, and redaction controls. It does not guarantee LLM security and does not replace professional penetration testing.
+
+Operational API routes require a bearer token (or a scoped LLMShield API key) and the existing role checks apply to administrative key management. Health and Prometheus metrics remain public for service monitoring. Production startup rejects the development JWT secret, mock provider, demo targets, token lifetimes above 60 minutes, and wildcard CORS origins.

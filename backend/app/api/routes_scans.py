@@ -2,6 +2,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
+from app.api.deps import get_current_user
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.finding import Finding
@@ -12,9 +13,8 @@ from app.core.config import settings
 from app.services.scan_executor import execute_scan
 from app.services.scan_queue import cancel_scan, create_status, get_status
 from app.workers.queue import enqueue_scan
-from app.services.scanner import ScannerService, category_distribution, severity_distribution
-from app.services.target_clients import TargetConfig
-router=APIRouter(prefix="/scans", tags=["scans"])
+from app.services.scanner import category_distribution, severity_distribution
+router=APIRouter(prefix="/scans", tags=["scans"], dependencies=[Depends(get_current_user)])
 @router.post("", response_model=ScanRead)
 def create_scan(payload: ScanCreate, db: Session = Depends(get_db)):
     target=db.get(Target,payload.target_id)

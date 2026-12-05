@@ -1,6 +1,7 @@
 from __future__ import annotations
 import json
 from fastapi import APIRouter, Depends, HTTPException
+from app.api.deps import get_current_user
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
@@ -8,7 +9,7 @@ from app.core.url_safety import validate_target_url
 from app.models.target import Target
 from app.schemas.target import TargetCreate, TargetRead
 from app.services.target_clients import TargetClient, TargetConfig
-router=APIRouter(prefix="/targets", tags=["targets"])
+router=APIRouter(prefix="/targets", tags=["targets"], dependencies=[Depends(get_current_user)])
 @router.post("", response_model=TargetRead)
 def create_target(payload: TargetCreate, db: Session = Depends(get_db)):
     if payload.type=="custom_http" and payload.endpoint_url:

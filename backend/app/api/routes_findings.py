@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
+from app.api.deps import get_current_user
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.finding import Finding
 from app.schemas.finding import FindingRead
 
-router = APIRouter(prefix="/findings", tags=["findings"])
+router = APIRouter(prefix="/findings", tags=["findings"], dependencies=[Depends(get_current_user)])
 
 
 @router.get("", response_model=list[FindingRead])
