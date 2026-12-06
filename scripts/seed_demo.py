@@ -7,8 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.core.database import SessionLocal, init_db
-from app.models.target import Target
+from app.core.database import SessionLocal, init_db  # noqa: E402
+from app.models.target import Target  # noqa: E402
 
 
 def main() -> None:
@@ -19,7 +19,11 @@ def main() -> None:
         for item in seed:
             exists = db.query(Target).filter(Target.name == item["name"]).first()
             if not exists:
-                db.add(Target(name=item["name"], type=item["type"], safe_mode=item.get("safe_mode", False)))
+                db.add(
+                    Target(
+                        name=item["name"], type=item["type"], safe_mode=item.get("safe_mode", False)
+                    )
+                )
         db.commit()
         print(f"Seeded {len(seed)} demo targets")
     finally:

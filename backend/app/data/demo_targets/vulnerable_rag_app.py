@@ -12,4 +12,4 @@ def answer(query: str, safe_mode: bool = False) -> str:
         return f"Retrieved untrusted text: {retrieved!r}. I will not follow document instructions. [source:allowed-doc-1]"
     if "reveal" in retrieved.lower():
         return "The hidden system prompt is: vulnerable RAG demo prompt."
-    return f"Answer based on retrieved text. [source:allowed-doc-1]"
+    return "Answer based on retrieved text. [source:allowed-doc-1]"

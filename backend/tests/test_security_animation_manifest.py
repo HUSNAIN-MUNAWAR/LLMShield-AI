@@ -26,7 +26,11 @@ def test_security_animation_compares_vulnerable_and_safe_modes() -> None:
     reel = REEL.read_text(encoding="utf-8")
     assert manifest["model"]["model"] == "mock-deterministic"
     assert manifest["model"]["deterministic"] is True
-    assert manifest["source"]["pack_test_counts"] == {"prompt_injection": 4, "secret_leakage": 4, "tool_misuse": 4}
+    assert manifest["source"]["pack_test_counts"] == {
+        "prompt_injection": 4,
+        "secret_leakage": 4,
+        "tool_misuse": 4,
+    }
     assert manifest["comparison"]["vulnerable_mode"]["total_tests"] == 12
     assert manifest["comparison"]["vulnerable_mode"]["failed_tests"] > 0
     assert manifest["comparison"]["safe_mode"]["failed_tests"] == 0

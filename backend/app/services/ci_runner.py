@@ -5,7 +5,6 @@ import json
 import sys
 from pathlib import Path
 
-from app.services.risk_scoring import risk_band
 from app.services.scanner import ScannerService
 from app.services.target_clients import TargetConfig
 

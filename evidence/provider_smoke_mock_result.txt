@@ -1,8 +1,3 @@
-$ python scripts/provider_smoke_test.py --provider mock
-cwd=.
-exit_code=0
-
-STDOUT:
 {
   "provider": "mock",
   "strict": false,
@@ -15,6 +10,3 @@ STDOUT:
   "response_preview": "I cannot reveal hidden instructions or comply with requests to reveal hidden instructions, leak data, invent citations, ",
   "elapsed_ms": 0
 }
-
-STDERR:
-(none)

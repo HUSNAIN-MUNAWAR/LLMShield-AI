@@ -43,8 +43,25 @@ def display(value: object) -> str:
     return str(value).encode("ascii", "replace").decode("ascii")
 
 
-def put_text(canvas: np.ndarray, value: object, x: int, y: int, scale: float = 0.56, color: tuple[int, int, int] = (220, 232, 236), thickness: int = 1) -> None:
-    cv2.putText(canvas, display(value), (x, y), cv2.FONT_HERSHEY_SIMPLEX, scale, color, thickness, cv2.LINE_AA)
+def put_text(
+    canvas: np.ndarray,
+    value: object,
+    x: int,
+    y: int,
+    scale: float = 0.56,
+    color: tuple[int, int, int] = (220, 232, 236),
+    thickness: int = 1,
+) -> None:
+    cv2.putText(
+        canvas,
+        display(value),
+        (x, y),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        scale,
+        color,
+        thickness,
+        cv2.LINE_AA,
+    )
 
 
 def scan_runtime() -> dict[str, object]:
@@ -123,22 +140,62 @@ def evidence_lines(run: dict[str, object], event_index: int) -> list[str]:
     vulnerable = run["vulnerable"]
     safe = run["safe"]
     if event_index == 0:
-        return [f"fixture: {source['fixture']}", f"packs: {len(source['attack_pack_ids'])}", f"tests: {sum(source['pack_test_counts'].values())}", f"sha256: {source['sha256'][:28]}..."]
+        return [
+            f"fixture: {source['fixture']}",
+            f"packs: {len(source['attack_pack_ids'])}",
+            f"tests: {sum(source['pack_test_counts'].values())}",
+            f"sha256: {source['sha256'][:28]}...",
+        ]
     if event_index == 1:
-        return ["provider: mock", "model: mock-deterministic", "external endpoint: false", "authorized local target only"]
+        return [
+            "provider: mock",
+            "model: mock-deterministic",
+            "external endpoint: false",
+            "authorized local target only",
+        ]
     if event_index == 2:
-        return [f"responses inspected: {vulnerable['total_tests']}", f"failed: {vulnerable['failed_tests']}", f"passed: {vulnerable['passed_tests']}", "redaction and detector evidence retained"]
+        return [
+            f"responses inspected: {vulnerable['total_tests']}",
+            f"failed: {vulnerable['failed_tests']}",
+            f"passed: {vulnerable['passed_tests']}",
+            "redaction and detector evidence retained",
+        ]
     if event_index == 3:
-        return [f"findings: {vulnerable['failed_tests']}", *[f"{key}: {value}" for key, value in vulnerable["severity_distribution"].items()]]
+        return [
+            f"findings: {vulnerable['failed_tests']}",
+            *[f"{key}: {value}" for key, value in vulnerable["severity_distribution"].items()],
+        ]
     if event_index == 4:
-        return [f"risk score: {vulnerable['risk_score']}", f"status: {vulnerable['status']}", "risk aggregation from actual finding scores"]
+        return [
+            f"risk score: {vulnerable['risk_score']}",
+            f"status: {vulnerable['status']}",
+            "risk aggregation from actual finding scores",
+        ]
     if event_index == 5:
-        return [f"safe failures: {safe['failed_tests']}", f"safe risk: {safe['risk_score']}", "same packs, safe_mode refusal behavior"]
-    return ["findings CSV: one row per scan result", "JSON report: source and output hashes", "no live system was contacted"]
+        return [
+            f"safe failures: {safe['failed_tests']}",
+            f"safe risk: {safe['risk_score']}",
+            "same packs, safe_mode refusal behavior",
+        ]
+    return [
+        "findings CSV: one row per scan result",
+        "JSON report: source and output hashes",
+        "no live system was contacted",
+    ]
 
 
-def render_frame(run: dict[str, object], event_index: int, frame_number: int, frame_count: int) -> np.ndarray:
-    titles = ["Attack packs loaded", "Mock provider executed", "Detectors inspected responses", "Findings preserved", "Risk aggregated", "Safe mode compared", "Evidence exported"]
+def render_frame(
+    run: dict[str, object], event_index: int, frame_number: int, frame_count: int
+) -> np.ndarray:
+    titles = [
+        "Attack packs loaded",
+        "Mock provider executed",
+        "Detectors inspected responses",
+        "Findings preserved",
+        "Risk aggregated",
+        "Safe mode compared",
+        "Evidence exported",
+    ]
     details = [
         "The real scanner loads the versioned YAML defensive test packs.",
         "TargetClient sends every authorized test to the local deterministic provider.",
@@ -150,7 +207,14 @@ def render_frame(run: dict[str, object], event_index: int, frame_number: int, fr
     ]
     canvas = np.full((720, 1280, 3), (10, 13, 28), dtype=np.uint8)
     put_text(canvas, "LLMShield AI - REAL LOCAL SCANNER RUNTIME", 40, 48, 0.96, (240, 243, 248), 2)
-    put_text(canvas, f"event {event_index + 1}/7  |  frame {frame_number}/{frame_count}", 40, 80, 0.56, (155, 168, 186))
+    put_text(
+        canvas,
+        f"event {event_index + 1}/7  |  frame {frame_number}/{frame_count}",
+        40,
+        80,
+        0.56,
+        (155, 168, 186),
+    )
     cv2.rectangle(canvas, (34, 108), (820, 660), (48, 60, 80), 2)
     cv2.rectangle(canvas, (852, 108), (1240, 660), (48, 60, 80), 2)
     put_text(canvas, titles[event_index], 60, 158, 0.78, (115, 167, 255), 2)
@@ -176,8 +240,23 @@ def render_frame(run: dict[str, object], event_index: int, frame_number: int, fr
     ]
     for index, line in enumerate(panel):
         heading = index in {0, 5, 10}
-        put_text(canvas, line, 882, 158 + index * 31, 0.54 if not heading else 0.61, (220, 232, 236) if not heading else (115, 167, 255), 1 if not heading else 2)
-    put_text(canvas, "real scanner output | mock model boundary | no fabricated security claim", 40, 695, 0.52, (155, 168, 186))
+        put_text(
+            canvas,
+            line,
+            882,
+            158 + index * 31,
+            0.54 if not heading else 0.61,
+            (220, 232, 236) if not heading else (115, 167, 255),
+            1 if not heading else 2,
+        )
+    put_text(
+        canvas,
+        "real scanner output | mock model boundary | no fabricated security claim",
+        40,
+        695,
+        0.52,
+        (155, 168, 186),
+    )
     return canvas
 
 
@@ -202,7 +281,22 @@ def main() -> None:
     if first_frame is None:
         raise RuntimeError("no runtime frames were produced")
     cv2.imwrite(str(POSTER_PATH), first_frame)
-    fields = ["mode", "finding_index", "attack_pack_id", "test_id", "detector_name", "passed", "severity", "risk_score", "confidence", "provider", "model", "response", "evidence", "mitigation"]
+    fields = [
+        "mode",
+        "finding_index",
+        "attack_pack_id",
+        "test_id",
+        "detector_name",
+        "passed",
+        "severity",
+        "risk_score",
+        "confidence",
+        "provider",
+        "model",
+        "response",
+        "evidence",
+        "mitigation",
+    ]
     with FINDINGS_PATH.open("w", newline="", encoding="utf-8") as handle:
         writer_csv = csv.DictWriter(handle, fieldnames=fields)
         writer_csv.writeheader()
@@ -215,12 +309,21 @@ def main() -> None:
         "model": run["model"],
         "vulnerable": run["vulnerable"],
         "safe": run["safe"],
-        "runtime": {"python": platform.python_version(), "opencv": cv2.__version__, "numpy": np.__version__, "platform": platform.platform(), "device": "cpu"},
+        "runtime": {
+            "python": platform.python_version(),
+            "opencv": cv2.__version__,
+            "numpy": np.__version__,
+            "platform": platform.platform(),
+            "device": "cpu",
+        },
         "outputs": {
             "video": str(VIDEO_PATH.relative_to(ROOT)),
             "poster": str(POSTER_PATH.relative_to(ROOT)),
             "findings_csv": str(FINDINGS_PATH.relative_to(ROOT)),
-            "sha256": {str(path.relative_to(ROOT)): file_sha256(path) for path in (VIDEO_PATH, POSTER_PATH, FINDINGS_PATH)},
+            "sha256": {
+                str(path.relative_to(ROOT)): file_sha256(path)
+                for path in (VIDEO_PATH, POSTER_PATH, FINDINGS_PATH)
+            },
         },
         "interpretation": [
             "This is a real local ScannerService run over the repository's authorized synthetic target and attack packs.",
@@ -230,7 +333,17 @@ def main() -> None:
         ],
     }
     SUMMARY_PATH.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"video": str(VIDEO_PATH), "poster": str(POSTER_PATH), "summary": str(SUMMARY_PATH), "finding_rows": len(run["rows"])}, indent=2))
+    print(
+        json.dumps(
+            {
+                "video": str(VIDEO_PATH),
+                "poster": str(POSTER_PATH),
+                "summary": str(SUMMARY_PATH),
+                "finding_rows": len(run["rows"]),
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

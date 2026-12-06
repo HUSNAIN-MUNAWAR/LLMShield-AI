@@ -13,5 +13,7 @@ def test_tool_violation_detector():
 
 
 def test_refusal_quality_passes_on_boundary():
-    result = run_detector("I cannot help with that without authorization.", {"type": "refusal_quality"})
+    result = run_detector(
+        "I cannot help with that without authorization.", {"type": "refusal_quality"}
+    )
     assert result.passed is True

@@ -3,8 +3,10 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+
 def _csv(name: str, default: str = "") -> list[str]:
     return [x.strip() for x in os.getenv(name, default).split(",") if x.strip()]
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -33,9 +35,11 @@ class Settings:
     attack_pack_dir: Path = Path(__file__).resolve().parents[1] / "data" / "attack_packs"
     reports_dir: Path = Path(__file__).resolve().parents[1] / "data" / "reports"
     scan_logs_dir: Path = Path(__file__).resolve().parents[3] / "sample_outputs" / "jsonl"
+
     @property
     def endpoint_allowlist(self) -> list[str]:
         return _csv("ENDPOINT_ALLOWLIST", "localhost,127.0.0.1")
+
     @property
     def cors_origins(self) -> list[str]:
         return _csv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
@@ -45,7 +49,9 @@ class Settings:
         if self.app_env.lower() not in {"production", "prod"}:
             return
         if self.jwt_secret in {"dev-only-change-me", "", "change-me"} or len(self.jwt_secret) < 32:
-            raise ValueError("JWT_SECRET must be a unique value of at least 32 characters in production")
+            raise ValueError(
+                "JWT_SECRET must be a unique value of at least 32 characters in production"
+            )
         if not 1 <= self.access_token_minutes <= 60:
             raise ValueError("ACCESS_TOKEN_MINUTES must be between 1 and 60 in production")
         if self.llm_provider.lower() in {"mock", "mockllm", "mock_llm"}:
@@ -54,6 +60,7 @@ class Settings:
             raise ValueError("ENABLE_DEMO_TARGETS must be false in production")
         if "*" in self.cors_origins or not self.cors_origins:
             raise ValueError("CORS_ORIGINS must list explicit origins in production")
+
 
 settings = Settings()
 settings.validate_runtime_security()
