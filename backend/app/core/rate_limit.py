@@ -1,6 +1,7 @@
 from __future__ import annotations
 import time
 from collections import defaultdict, deque
+from collections.abc import Awaitable, Callable
 from starlette.middleware.base import BaseHTTPMiddleware
 from fastapi import Request, Response
 
@@ -10,9 +11,11 @@ class BasicRateLimitMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.limit = limit
         self.window_seconds = window_seconds
-        self.requests = defaultdict(deque)
+        self.requests: defaultdict[str, deque[float]] = defaultdict(deque)
 
-    async def dispatch(self, request: Request, call_next):
+    async def dispatch(
+        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
         client = request.client.host if request.client else "unknown"
         now = time.time()
         bucket = self.requests[client]

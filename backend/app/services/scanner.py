@@ -46,8 +46,8 @@ class ScannerService:
         started = datetime.now(timezone.utc)
         packs = self.loader.get_by_ids(attack_pack_ids)
         total = sum(len(p.tests) for p in packs)
-        findings = []
-        scores = []
+        findings: list[dict[str, Any]] = []
+        scores: list[float] = []
         executed = 0
         update_status(run_id, status="running", progress=0, started_at=started.isoformat())
         for pack in packs:
@@ -166,14 +166,14 @@ class ScannerService:
 
 
 def severity_distribution(findings: list[dict[str, Any]]):
-    d = {"low": 0, "medium": 0, "high": 0, "critical": 0}
+    d: dict[str, int] = {"low": 0, "medium": 0, "high": 0, "critical": 0}
     for f in findings:
         d[f["severity"]] = d.get(f["severity"], 0) + 1
     return d
 
 
 def category_distribution(findings: list[dict[str, Any]]):
-    d = {}
+    d: dict[str, int] = {}
     for f in findings:
         d[f["category"]] = d.get(f["category"], 0) + 1
     return d

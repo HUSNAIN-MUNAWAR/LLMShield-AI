@@ -1,0 +1,18 @@
+{
+  "provider": "ollama",
+  "strict": true,
+  "dry_run": false,
+  "status": "failed",
+  "latency_ms": 0,
+  "error": "Ollama is not reachable",
+  "health": {
+    "provider": "ollama",
+    "configured": false,
+    "healthy": false,
+    "status": "unreachable",
+    "message": "Ollama is not reachable",
+    "model": "llama3.1",
+    "error": "All connection attempts failed"
+  },
+  "elapsed_ms": 4454
+}

@@ -1,6 +1,6 @@
 from __future__ import annotations
 import time
-from typing import Any
+from typing import Any, cast
 from app.core.config import settings
 from app.core.redaction import redact_text
 from app.services.providers.base import ProviderOptions, ProviderResponse
@@ -45,7 +45,7 @@ class OpenAIProvider:
                 client = AsyncOpenAI(api_key=self.api_key, timeout=options.timeout_seconds)
             response = await client.chat.completions.create(
                 model=options.model or self.model,
-                messages=messages,
+                messages=cast(Any, messages),
                 temperature=options.temperature,
                 max_tokens=options.max_output_tokens,
             )

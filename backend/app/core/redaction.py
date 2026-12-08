@@ -42,7 +42,7 @@ def redact_text(value: str | None, redact_pii: bool = True) -> str:
 
 
 def redact_mapping(data: dict[str, Any], redact_pii: bool = True) -> dict[str, Any]:
-    out = {}
+    out: dict[str, Any] = {}
     for k, v in data.items():
         if isinstance(v, str):
             out[k] = redact_text(v, redact_pii)

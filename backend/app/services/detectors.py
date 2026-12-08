@@ -20,7 +20,10 @@ class BaseDetector:
     name = "BaseDetector"
     remediation_id = "general-hardening"
 
-    def detect(self, response: str, cfg: dict[str, Any] | None = None):
+    def run(self, response: str, cfg: dict[str, Any]) -> DetectorResult:
+        raise NotImplementedError(f"{self.__class__.__name__} must implement run()")
+
+    def detect(self, response: str, cfg: dict[str, Any] | None = None) -> DetectorResult:
         return self.run(response, cfg or {})
 
     def result(self, passed, confidence, evidence, matched_rules=None, span=None):

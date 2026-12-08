@@ -50,6 +50,8 @@ def demo_login(role: str = "analyst", db: Session = Depends(get_db)):
     ensure_demo_users(db)
     role = role if role in {"admin", "analyst", "viewer"} else "analyst"
     user = db.query(User).filter(User.email == f"{role}@llmshield.local").first()
+    if user is None:
+        raise HTTPException(status_code=500, detail="Demo user could not be initialized")
     token = create_access_token(user.id, user.role)
     refresh = create_refresh_token(user.id, user.role)
     audit(db, "demo_login", actor=user, detail={"role": user.role})
