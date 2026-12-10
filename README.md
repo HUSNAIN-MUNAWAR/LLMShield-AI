@@ -304,6 +304,8 @@ python scripts/provider_smoke_test.py --provider mock
 python scripts/verify_screenshots.py
 ```
 
+Current Windows revalidation (2026-12-10): the refreshed frontend lockfile reports zero production vulnerabilities. A clean `npm ci --ignore-scripts --no-audit --fund=false --prefer-offline` stalled for more than five minutes under Node 24/npm 11 and was terminated; subsequent `npm run typecheck` and `npm run build` failed because `tsc` and `next` were unavailable. Frontend typecheck/build, Docker, live-provider, and hosted-CI qualification remain unverified.
+
 To regenerate real UI screenshots:
 
 ```bash
