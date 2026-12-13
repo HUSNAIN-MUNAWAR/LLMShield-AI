@@ -206,7 +206,7 @@ Open:
 
 ### Demo roles
 
-These credentials are local examples and must not be used in a deployed environment.
+These credentials are local examples created only when `ENABLE_DEMO_USERS=true`; they are rejected by production configuration and must not be used in a deployed environment. Use `scripts/seed_demo.py` only with local/demo settings.
 
 | Role | Email | Password |
 |---|---|---|

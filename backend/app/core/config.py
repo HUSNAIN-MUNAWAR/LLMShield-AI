@@ -19,6 +19,7 @@ class Settings:
     ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     ollama_model: str = os.getenv("OLLAMA_MODEL", "llama3.1")
     enable_demo_targets: bool = os.getenv("ENABLE_DEMO_TARGETS", "true").lower() == "true"
+    enable_demo_users: bool = os.getenv("ENABLE_DEMO_USERS", "true").lower() == "true"
     scan_timeout_seconds: int = int(os.getenv("SCAN_TIMEOUT_SECONDS", "30"))
     scan_execution_mode: str = os.getenv("SCAN_EXECUTION_MODE", "sync").lower()
     max_prompt_chars: int = int(os.getenv("MAX_PROMPT_CHARS", "6000"))
@@ -58,6 +59,8 @@ class Settings:
             raise ValueError("LLM_PROVIDER=mock is not allowed in production")
         if self.enable_demo_targets:
             raise ValueError("ENABLE_DEMO_TARGETS must be false in production")
+        if self.enable_demo_users:
+            raise ValueError("ENABLE_DEMO_USERS must be false in production")
         if "*" in self.cors_origins or not self.cors_origins:
             raise ValueError("CORS_ORIGINS must list explicit origins in production")
 

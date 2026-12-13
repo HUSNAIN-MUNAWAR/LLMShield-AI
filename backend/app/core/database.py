@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
@@ -20,6 +20,33 @@ def init_db() -> None:
     from app import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _ensure_legacy_sqlite_columns()
+
+
+def _ensure_legacy_sqlite_columns() -> None:
+    """Apply safe additive compatibility changes to an older local SQLite file.
+
+    Production deployments should run Alembic migrations. Local development and
+    the standalone test runner historically called ``create_all`` against a
+    persisted SQLite file, which does not alter existing tables. Keep that
+    path usable when a checkout predates the owner-scoping migration.
+    """
+    if engine.dialect.name != "sqlite":
+        return
+
+    additions = ("targets", "scans")
+    with engine.begin() as connection:
+        inspector = inspect(connection)
+        for table in additions:
+            columns = {column["name"] for column in inspector.get_columns(table)}
+            if "owner_user_id" not in columns:
+                connection.execute(text(f"ALTER TABLE {table} ADD COLUMN owner_user_id VARCHAR"))
+            connection.execute(
+                text(
+                    f"CREATE INDEX IF NOT EXISTS ix_{table}_owner_user_id "
+                    f"ON {table} (owner_user_id)"
+                )
+            )
 
 
 def get_db() -> Generator[Session, None, None]:

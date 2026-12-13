@@ -21,4 +21,10 @@ Not allowed by project design:
 
 The platform intentionally uses simulated prompts, fake agent tools, local demos, and redaction controls. It does not guarantee LLM security and does not replace professional penetration testing.
 
-Operational API routes require a bearer token (or a scoped LLMShield API key) and the existing role checks apply to administrative key management. Health and Prometheus metrics remain public for service monitoring. Production startup rejects the development JWT secret, mock provider, demo targets, token lifetimes above 60 minutes, and wildcard CORS origins.
+Operational API routes require a typed access bearer token (or a scoped LLMShield API key). Refresh tokens are accepted only by the refresh endpoint. Targets, scans, reports, and findings are scoped to the authenticated user owner; legacy rows with no owner are not exposed by those routes. Health and Prometheus metrics remain public for service monitoring.
+
+Demo users and their documented passwords are local-only fixtures. They are created only when `ENABLE_DEMO_USERS=true`; `/api/auth/demo-login` is disabled otherwise, and production startup rejects that setting (as well as demo targets). Production also rejects the development JWT secret, the mock provider, token lifetimes above 60 minutes, and wildcard CORS origins. Run `scripts/seed_demo.py` only in a deliberately configured local/demo environment.
+
+Scan requests validate every requested attack-pack ID before creating a scan. An unknown ID is an error; it cannot silently produce a zero-test successful scan.
+
+The deterministic MockLLM provider and repository-local synthetic targets are the evidence-backed paths in this repository. OpenAI and Ollama integrations are optional adapters; no live-provider result, external endpoint result, or production security claim should be inferred unless an authorized operator runs and records that integration separately.

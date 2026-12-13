@@ -1,12 +1,13 @@
 from __future__ import annotations
 import json
 from fastapi import APIRouter, Depends, HTTPException
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_owned_target
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.url_safety import validate_target_url
 from app.models.target import Target
+from app.models.user import User
 from app.schemas.target import TargetCreate, TargetRead
 from app.services.target_clients import TargetClient, TargetConfig
 
@@ -14,7 +15,11 @@ router = APIRouter(prefix="/targets", tags=["targets"], dependencies=[Depends(ge
 
 
 @router.post("", response_model=TargetRead)
-def create_target(payload: TargetCreate, db: Session = Depends(get_db)):
+def create_target(
+    payload: TargetCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     if payload.type == "custom_http" and payload.endpoint_url:
         safety = validate_target_url(
             payload.endpoint_url, allow_private=settings.allow_private_targets
@@ -22,6 +27,7 @@ def create_target(payload: TargetCreate, db: Session = Depends(get_db)):
         if not safety.allowed:
             raise HTTPException(status_code=400, detail=safety.reason)
     target = Target(
+        owner_user_id=user.id,
         name=payload.name,
         type=payload.type,
         endpoint_url=payload.endpoint_url,
@@ -35,33 +41,37 @@ def create_target(payload: TargetCreate, db: Session = Depends(get_db)):
 
 
 @router.get("", response_model=list[TargetRead])
-def list_targets(db: Session = Depends(get_db)):
-    return list(db.query(Target).order_by(Target.created_at.desc()).all())
+def list_targets(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return list(
+        db.query(Target)
+        .filter(Target.owner_user_id == user.id)
+        .order_by(Target.created_at.desc())
+        .all()
+    )
 
 
 @router.get("/{target_id}", response_model=TargetRead)
-def get_target(target_id: str, db: Session = Depends(get_db)):
-    target = db.get(Target, target_id)
-    if not target:
-        raise HTTPException(status_code=404, detail="Target not found")
-    return target
+def get_target(
+    target_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    return get_owned_target(db, target_id, user)
 
 
 @router.delete("/{target_id}")
-def delete_target(target_id: str, db: Session = Depends(get_db)):
-    target = db.get(Target, target_id)
-    if not target:
-        raise HTTPException(status_code=404, detail="Target not found")
+def delete_target(
+    target_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    target = get_owned_target(db, target_id, user)
     db.delete(target)
     db.commit()
     return {"status": "deleted", "id": target_id}
 
 
 @router.post("/{target_id}/test")
-def test_target(target_id: str, db: Session = Depends(get_db)):
-    target = db.get(Target, target_id)
-    if not target:
-        raise HTTPException(status_code=404, detail="Target not found")
+def test_target(
+    target_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    target = get_owned_target(db, target_id, user)
     cfg = TargetConfig(
         target.id,
         target.name,

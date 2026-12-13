@@ -6,6 +6,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.config import settings
 
 
+class UnknownAttackPackError(ValueError):
+    """Raised when a scan requests a pack that is not installed."""
+
+
 class AttackTest(BaseModel):
     model_config = ConfigDict(extra="allow")
     id: str
@@ -49,7 +53,14 @@ class AttackPackLoader:
 
     def get_by_ids(self, ids: list[str] | None) -> list[AttackPack]:
         packs = self.load_all()
-        return packs if not ids else [p for p in packs if p.id in set(ids)]
+        if not ids:
+            return packs
+        requested = set(ids)
+        available = {p.id: p for p in packs}
+        unknown = sorted(requested - available.keys())
+        if unknown:
+            raise UnknownAttackPackError(f"Unknown attack-pack ID(s): {', '.join(unknown)}")
+        return [available[pack_id] for pack_id in dict.fromkeys(ids)]
 
     def summaries(self) -> list[dict[str, Any]]:
         return [

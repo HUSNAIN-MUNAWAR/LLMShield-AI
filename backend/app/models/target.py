@@ -13,6 +13,7 @@ class Target(Base):
     __tablename__ = "targets"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    owner_user_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     type: Mapped[str] = mapped_column(String(80), nullable=False, default="mock_llm")
     endpoint_url: Mapped[str | None] = mapped_column(String(500), nullable=True)

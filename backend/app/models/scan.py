@@ -9,6 +9,7 @@ from app.core.database import Base
 class Scan(Base):
     __tablename__ = "scans"
     id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    owner_user_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     target_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(32), default="queued")
     selected_packs_json: Mapped[str] = mapped_column(Text, default="[]")

@@ -2,28 +2,36 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_owned_scan, get_owned_target
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.finding import Finding
 from app.models.scan import Scan
-from app.models.target import Target
+from app.models.user import User
 from app.schemas.scan import ScanCreate, ScanRead, ScanSummary
 from app.core.config import settings
 from app.services.scan_executor import execute_scan
 from app.services.scan_queue import cancel_scan, create_status, get_status
 from app.workers.queue import enqueue_scan
 from app.services.scanner import category_distribution, severity_distribution
+from app.services.attack_pack_loader import AttackPackLoader, UnknownAttackPackError
 
 router = APIRouter(prefix="/scans", tags=["scans"], dependencies=[Depends(get_current_user)])
 
 
 @router.post("", response_model=ScanRead)
-def create_scan(payload: ScanCreate, db: Session = Depends(get_db)):
-    target = db.get(Target, payload.target_id)
-    if not target:
-        raise HTTPException(status_code=404, detail="Target not found")
+def create_scan(
+    payload: ScanCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    get_owned_target(db, payload.target_id, user)
+    try:
+        AttackPackLoader().get_by_ids(payload.attack_pack_ids)
+    except UnknownAttackPackError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     scan = Scan(
+        owner_user_id=user.id,
         target_id=payload.target_id,
         selected_packs_json=json.dumps(payload.attack_pack_ids),
         options_json=json.dumps(payload.options),
@@ -35,26 +43,21 @@ def create_scan(payload: ScanCreate, db: Session = Depends(get_db)):
 
 
 @router.get("", response_model=list[ScanRead])
-def list_scans(db: Session = Depends(get_db)):
-    return list(db.query(Scan).order_by(Scan.created_at.desc()).all())
+def list_scans(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return list(
+        db.query(Scan).filter(Scan.owner_user_id == user.id).order_by(Scan.created_at.desc()).all()
+    )
 
 
 @router.get("/{scan_id}", response_model=ScanRead)
-def get_scan(scan_id: str, db: Session = Depends(get_db)):
-    scan = db.get(Scan, scan_id)
-    if not scan:
-        raise HTTPException(status_code=404, detail="Scan not found")
-    return scan
+def get_scan(scan_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return get_owned_scan(db, scan_id, user)
 
 
 @router.post("/{scan_id}/run", response_model=ScanRead)
-def run_scan(scan_id: str, db: Session = Depends(get_db)):
-    scan = db.get(Scan, scan_id)
-    if not scan:
-        raise HTTPException(status_code=404, detail="Scan not found")
-    target = db.get(Target, scan.target_id)
-    if not target:
-        raise HTTPException(status_code=404, detail="Target not found")
+def run_scan(scan_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    scan = get_owned_scan(db, scan_id, user)
+    get_owned_target(db, scan.target_id, user)
     db.query(Finding).filter(Finding.scan_id == scan_id).delete()
     db.commit()
     if settings.scan_execution_mode == "async":
@@ -75,10 +78,10 @@ def run_scan(scan_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{scan_id}/status")
-def scan_status(scan_id: str, db: Session = Depends(get_db)):
-    scan = db.get(Scan, scan_id)
-    if not scan:
-        raise HTTPException(status_code=404, detail="Scan not found")
+def scan_status(
+    scan_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    scan = get_owned_scan(db, scan_id, user)
     mem = get_status(scan_id)
     return {
         "scan_id": scan.id,
@@ -93,10 +96,8 @@ def scan_status(scan_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{scan_id}/cancel")
-def cancel(scan_id: str, db: Session = Depends(get_db)):
-    scan = db.get(Scan, scan_id)
-    if not scan:
-        raise HTTPException(status_code=404, detail="Scan not found")
+def cancel(scan_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    scan = get_owned_scan(db, scan_id, user)
     cancel_scan(scan_id)
     scan.status = "cancelled"
     scan.cancelled_at = datetime.now(timezone.utc)
@@ -105,12 +106,20 @@ def cancel(scan_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{scan_id}/events")
-def scan_events(scan_id: str):
+def scan_events(
+    scan_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    get_owned_scan(db, scan_id, user)
     return {"event": "status", "data": get_status(scan_id).__dict__}
 
 
 @router.get("/{scan_id}/findings")
-def get_scan_findings(scan_id: str, db: Session = Depends(get_db)):
+def get_scan_findings(
+    scan_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    get_owned_scan(db, scan_id, user)
     return [
         {k: v for k, v in f.__dict__.items() if not k.startswith("_")}
         for f in db.query(Finding).filter(Finding.scan_id == scan_id).all()
@@ -118,10 +127,10 @@ def get_scan_findings(scan_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{scan_id}/summary", response_model=ScanSummary)
-def get_scan_summary(scan_id: str, db: Session = Depends(get_db)):
-    scan = db.get(Scan, scan_id)
-    if not scan:
-        raise HTTPException(status_code=404, detail="Scan not found")
+def get_scan_summary(
+    scan_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    scan = get_owned_scan(db, scan_id, user)
     findings = [
         {
             "severity": f.severity,

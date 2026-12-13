@@ -1,6 +1,6 @@
 # Enterprise Auth Notes
 
-The repository implements JWT/RBAC auth with demo users and hashed API keys for local evaluation and CI workflows. It does not claim enterprise IAM or SSO.
+The repository implements typed JWT/RBAC auth, owner-scoped resources, and hashed API keys for local evaluation and CI workflows. Demo users/passwords are opt-in local fixtures and are rejected by production configuration. It does not claim enterprise IAM or SSO.
 
 A production team could add enterprise authentication using:
 

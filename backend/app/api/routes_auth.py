@@ -2,11 +2,12 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
     create_access_token,
     create_refresh_token,
-    decode_token,
+    decode_refresh_token,
     hash_password,
     verify_password,
 )
@@ -16,8 +17,16 @@ from app.services.audit_logger import audit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+DEMO_USER_EMAILS = {
+    "admin@llmshield.local",
+    "analyst@llmshield.local",
+    "viewer@llmshield.local",
+}
+
 
 def ensure_demo_users(db: Session):
+    if not settings.enable_demo_users:
+        return
     for email, name, role, pw in [
         ("admin@llmshield.local", "Admin Demo", "admin", "admin123"),
         ("analyst@llmshield.local", "Analyst Demo", "analyst", "analyst123"),
@@ -30,8 +39,11 @@ def ensure_demo_users(db: Session):
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    ensure_demo_users(db)
-    user = db.query(User).filter(User.email == payload.email).first()
+    if settings.enable_demo_users:
+        ensure_demo_users(db)
+    user = None
+    if settings.enable_demo_users or payload.email not in DEMO_USER_EMAILS:
+        user = db.query(User).filter(User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.password_hash):
         audit(db, "login_failed", status="failed", detail={"email": payload.email})
         raise HTTPException(status_code=401, detail="Invalid credentials")
@@ -47,6 +59,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
 @router.post("/demo-login", response_model=TokenResponse)
 def demo_login(role: str = "analyst", db: Session = Depends(get_db)):
+    if not settings.enable_demo_users:
+        raise HTTPException(status_code=404, detail="Demo login is disabled")
     ensure_demo_users(db)
     role = role if role in {"admin", "analyst", "viewer"} else "analyst"
     user = db.query(User).filter(User.email == f"{role}@llmshield.local").first()
@@ -75,7 +89,7 @@ def logout():
 @router.post("/refresh", response_model=TokenResponse)
 def refresh(payload: RefreshRequest, db: Session = Depends(get_db)):
     try:
-        token_payload = decode_token(payload.refresh_token)
+        token_payload = decode_refresh_token(payload.refresh_token)
     except ValueError as exc:
         audit(db, "refresh_failed", status="failed")
         raise HTTPException(status_code=401, detail="Invalid refresh token") from exc

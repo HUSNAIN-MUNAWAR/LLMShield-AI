@@ -19,6 +19,7 @@ def test_production_accepts_explicit_non_demo_configuration(monkeypatch) -> None
         access_token_minutes=30,
         llm_provider="openai",
         enable_demo_targets=False,
+        enable_demo_users=False,
     )
     settings.validate_runtime_security()
 
@@ -30,6 +31,7 @@ def test_production_rejects_long_access_tokens() -> None:
         access_token_minutes=61,
         llm_provider="openai",
         enable_demo_targets=False,
+        enable_demo_users=False,
     )
     with pytest.raises(ValueError, match="ACCESS_TOKEN_MINUTES"):
         settings.validate_runtime_security()

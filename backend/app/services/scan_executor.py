@@ -24,6 +24,12 @@ def execute_scan(scan_id: str) -> dict:
             scan.error_message = "Target not found"
             db.commit()
             return {"status": "failed", "error": "target not found"}
+        if not scan.owner_user_id or scan.owner_user_id != target.owner_user_id:
+            scan.status = "failed"
+            scan.failed_at = datetime.now(timezone.utc)
+            scan.error_message = "Scan ownership is invalid"
+            db.commit()
+            return {"status": "failed", "error": "scan ownership is invalid"}
         scan.status = "running"
         scan.started_at = scan.started_at or datetime.now(timezone.utc)
         scan.error_message = None

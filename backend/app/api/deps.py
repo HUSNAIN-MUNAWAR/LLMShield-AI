@@ -3,8 +3,10 @@ from datetime import datetime, timezone
 from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.core.security import decode_token, hash_api_key
+from app.core.security import decode_access_token, hash_api_key
 from app.models.api_key import ApiKey
+from app.models.scan import Scan
+from app.models.target import Target
 from app.models.user import User
 
 ROLE_ORDER = {"viewer": 1, "ci_runner": 2, "analyst": 3, "admin": 4}
@@ -47,13 +49,29 @@ def get_current_user(
             return user
         raise HTTPException(status_code=401, detail="Invalid API key")
     try:
-        payload = decode_token(token)
+        payload = decode_access_token(token)
     except ValueError as exc:
         raise HTTPException(status_code=401, detail="Invalid token") from exc
     user = db.get(User, payload.get("sub"))
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="Inactive or missing user")
     return user
+
+
+def get_owned_target(db: Session, target_id: str, user: User) -> Target:
+    target = (
+        db.query(Target).filter(Target.id == target_id, Target.owner_user_id == user.id).first()
+    )
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+    return target
+
+
+def get_owned_scan(db: Session, scan_id: str, user: User) -> Scan:
+    scan = db.query(Scan).filter(Scan.id == scan_id, Scan.owner_user_id == user.id).first()
+    if not scan:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    return scan
 
 
 def require_role(role: str):
