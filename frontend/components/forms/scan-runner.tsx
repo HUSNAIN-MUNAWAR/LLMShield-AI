@@ -11,26 +11,60 @@ export function ScanRunner() {
   const [selectedPacks, setSelectedPacks] = useState<string[]>(['prompt_injection', 'sensitive_data_leakage', 'tool_misuse']);
   const [scan, setScan] = useState<Scan | null>(null);
   const [status, setStatus] = useState('Load targets and packs from the backend, then run a scan.');
+  const [loadingConfig, setLoadingConfig] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function loadConfig() {
-    const [t, p] = await Promise.all([api.targets(), api.attackPacks()]);
-    setTargets(t);
-    setPacks(p);
-    setSelectedTarget(t[0]?.id || '');
-    setStatus(`Loaded ${t.length} targets and ${p.length} attack packs.`);
+    setLoadingConfig(true);
+    setError(null);
+    try {
+      const [t, p] = await Promise.all([api.targets(), api.attackPacks()]);
+      setTargets(t);
+      setPacks(p);
+      setSelectedTarget(t[0]?.id || '');
+      setStatus(`Loaded ${t.length} targets and ${p.length} attack packs.`);
+    } catch {
+      setError('Unable to load scan configuration. Sign in and confirm the backend is running.');
+      setStatus('Scan configuration could not be loaded.');
+    } finally {
+      setLoadingConfig(false);
+    }
   }
 
   async function createAndRun() {
     if (!selectedTarget) {
-      setStatus('Select or create a target first.');
+      setError('Select a target before running a scan.');
+      setStatus('Scan is waiting for a target.');
       return;
     }
-    setStatus('Creating scan...');
-    const created = await api.createScan({ target_id: selectedTarget, attack_pack_ids: selectedPacks });
-    setStatus('Running scan...');
-    const completed = await api.runScan(created.id);
-    setScan(completed);
-    setStatus(`Scan completed with risk score ${completed.risk_score}.`);
+    if (!selectedPacks.length) {
+      setError('Select at least one attack pack before running a scan.');
+      setStatus('Scan is waiting for an attack pack.');
+      return;
+    }
+    setRunning(true);
+    setError(null);
+    try {
+      setStatus('Creating scan...');
+      const created = await api.createScan({ target_id: selectedTarget, attack_pack_ids: selectedPacks });
+      setStatus('Running scan...');
+      const result = await api.runScan(created.id);
+      setScan(result);
+      if (result.status === 'completed') {
+        setStatus(`Scan completed with risk score ${result.risk_score}.`);
+      } else if (result.status === 'failed') {
+        setError('The scan reported a failure. Review the backend worker logs for details.');
+        setStatus('Scan failed.');
+      } else {
+        setStatus(`Scan is ${result.status}; refresh the status endpoint for progress.`);
+      }
+    } catch {
+      setError('Unable to run the scan. Sign in and confirm the backend is running.');
+      setStatus('Scan could not be started.');
+    } finally {
+      setRunning(false);
+    }
   }
 
   function togglePack(id: string) {
@@ -41,7 +75,9 @@ export function ScanRunner() {
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="card lg:col-span-1">
         <h2 className="text-xl font-bold">Configure scan</h2>
-        <button className="button-secondary mt-4" onClick={loadConfig}>Load targets & packs</button>
+        <button className="button-secondary mt-4" onClick={loadConfig} disabled={loadingConfig || running}>
+          {loadingConfig ? 'Loading configuration…' : 'Load targets & packs'}
+        </button>
         <select className="input mt-4" value={selectedTarget} onChange={(e) => setSelectedTarget(e.target.value)}>
           <option value="">Select target</option>
           {targets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
@@ -49,8 +85,11 @@ export function ScanRunner() {
         <div className="mt-4 space-y-2 text-sm text-slate-300">
           {packs.slice(0, 9).map((pack) => <label key={pack.id} className="flex gap-2"><input type="checkbox" checked={selectedPacks.includes(pack.id)} onChange={() => togglePack(pack.id)} /> {pack.name}</label>)}
         </div>
-        <button className="button mt-5" onClick={createAndRun}>Run scan via /api/scans/:id/run</button>
-        <p className="mt-4 text-sm text-cyan-200">{status}</p>
+        <button className="button mt-5" onClick={createAndRun} disabled={loadingConfig || running}>
+          {running ? 'Running scan…' : 'Run scan via /api/scans/:id/run'}
+        </button>
+        <p className="mt-4 text-sm text-cyan-200" role="status">{status}</p>
+        {error && <p className="mt-2 text-sm text-rose-200" role="alert">{error}</p>}
       </div>
       <div className="card lg:col-span-2">
         <h2 className="text-xl font-bold">Scan Results</h2>
