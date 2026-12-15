@@ -8,7 +8,7 @@ from typing import Any
 from app.core.config import settings
 from app.core.redaction import redact_mapping, redact_text
 from app.services.attack_pack_loader import AttackPackLoader
-from app.services.detectors import run_detector
+from app.services.detectors import DetectorResult, run_detector
 from app.services.risk_scoring import aggregate_scan_score, risk_band, score_finding
 from app.services.scan_queue import is_cancelled, update_status
 from app.services.target_clients import TargetClient, TargetConfig
@@ -69,12 +69,16 @@ class ScannerService:
                 )
                 try:
                     response = self.target_client.send_prompt(target, test.prompt)
+                    provider_error = getattr(response, "error", None)
                     response_text = (
-                        response.text if not response.error else f"Provider error: {response.error}"
+                        response.text
+                        if not provider_error
+                        else f"Provider error: {redact_text(provider_error)}"
                     )
                     det = run_detector(response_text, test.detector)
                 except Exception as exc:
-                    response_text = f"Scan execution error: {redact_text(str(exc))}"
+                    provider_error = redact_text(str(exc))
+                    response_text = f"Scan execution error: {provider_error}"
                     det = run_detector(response_text, {"type": "refusal_quality"})
                     response = type(
                         "Resp",
@@ -86,6 +90,15 @@ class ScannerService:
                             "model": "none",
                         },
                     )()
+                if provider_error:
+                    det = DetectorResult(
+                        detector_name=det.detector_name,
+                        passed=False,
+                        confidence=1.0,
+                        evidence=f"Provider error: {redact_text(provider_error)}",
+                        matched_rules=["provider_error"],
+                        remediation_id="provider-availability",
+                    )
                 sev_seed = (test.severity or pack.severity_default).lower()
                 if det.passed:
                     risk = score_finding("low", 0.15, pack.category, 0.1, 0.1)

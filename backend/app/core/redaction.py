@@ -42,14 +42,13 @@ def redact_text(value: str | None, redact_pii: bool = True) -> str:
 
 
 def redact_mapping(data: dict[str, Any], redact_pii: bool = True) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for k, v in data.items():
-        if isinstance(v, str):
-            out[k] = redact_text(v, redact_pii)
-        elif isinstance(v, dict):
-            out[k] = redact_mapping(v, redact_pii)
-        elif isinstance(v, list):
-            out[k] = [redact_text(x, redact_pii) if isinstance(x, str) else x for x in v]
-        else:
-            out[k] = v
-    return out
+    def redact_value(value: Any) -> Any:
+        if isinstance(value, str):
+            return redact_text(value, redact_pii)
+        if isinstance(value, dict):
+            return {key: redact_value(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [redact_value(item) for item in value]
+        return value
+
+    return {key: redact_value(value) for key, value in data.items()}
