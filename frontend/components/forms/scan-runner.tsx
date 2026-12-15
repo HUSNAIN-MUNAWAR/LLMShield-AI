@@ -23,6 +23,7 @@ export function ScanRunner() {
       setTargets(t);
       setPacks(p);
       setSelectedTarget(t[0]?.id || '');
+      setSelectedPacks((current) => current.filter((id) => p.some((pack) => pack.id === id)));
       setStatus(`Loaded ${t.length} targets and ${p.length} attack packs.`);
     } catch {
       setError('Unable to load scan configuration. Sign in and confirm the backend is running.');
@@ -83,7 +84,7 @@ export function ScanRunner() {
           {targets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
         </select>
         <div className="mt-4 space-y-2 text-sm text-slate-300">
-          {packs.slice(0, 9).map((pack) => <label key={pack.id} className="flex gap-2"><input type="checkbox" checked={selectedPacks.includes(pack.id)} onChange={() => togglePack(pack.id)} /> {pack.name}</label>)}
+          {packs.map((pack) => <label key={pack.id} className="flex gap-2"><input type="checkbox" checked={selectedPacks.includes(pack.id)} onChange={() => togglePack(pack.id)} /> {pack.name}</label>)}
         </div>
         <button className="button mt-5" onClick={createAndRun} disabled={loadingConfig || running}>
           {running ? 'Running scan…' : 'Run scan via /api/scans/:id/run'}
